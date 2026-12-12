@@ -7,10 +7,10 @@ import { V2Layout, Spinner, Button } from "../../../components/v2";
 const ApprovementPage = () => {
   const { query, back } = useRouter();
 
-  const { data: certificate, isLoading } = trpc.metadata.renderPedigree.useQuery({
-    tokenId: query.tokenId! as string,
+  const { data: certificate, isLoading, isError, refetch, isFetching } = trpc.metadata.renderPedigree.useQuery({
+    tokenId: typeof query.tokenId === "string" ? query.tokenId : "",
     microchip: query.microchip! as string,
-  });
+  }, { enabled: !!query.microchip, retry: false });
 
   const handleDowload = () => {
     if (!certificate) return;
@@ -28,7 +28,7 @@ const ApprovementPage = () => {
         <Button variant="gold-outline" size="sm" onClick={() => back()}>
           <FiArrowLeft className="h-4 w-4" /> กลับ
         </Button>
-        {certificate ? (
+        {certificate && !isError ? (
           <Button variant="gold-fill" size="sm" onClick={() => handleDowload()}>
             <FiDownload className="h-4 w-4" /> ดาวน์โหลด
           </Button>
@@ -39,6 +39,14 @@ const ApprovementPage = () => {
         {isLoading ? (
           <div className="mt-10 flex w-full justify-center">
             <Spinner size="lg" />
+          </div>
+        ) : isError ? (
+          <div className="space-y-3 text-center" role="alert">
+            <div className="font-bold text-foreground">ยังสร้างใบรับรองฉบับสมบูรณ์ไม่ได้</div>
+            <div className="text-sm text-muted">ลองโหลดอีกครั้ง หากยังไม่ได้ โปรดแจ้งทีมงานพร้อมเลขไมโครชิป</div>
+            <Button variant="gold-outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+              {isFetching ? "กำลังโหลด…" : "ลองโหลดอีกครั้ง"}
+            </Button>
           </div>
         ) : certificate ? (
           <div className="flex w-full flex-col items-center gap-3">
