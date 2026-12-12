@@ -1,6 +1,6 @@
 import axios from "axios";
 import { prisma } from "../prisma";
-import { getImageUrl } from "../supabase";
+import { resolvePublishedPhoto } from "../photos/source-contract";
 
 /**
  * Interface for rendering data
@@ -59,107 +59,69 @@ export interface RenderingMetadata {
 export const getMetadataForRendering = async (
   microchip: string
 ): Promise<RenderingMetadata | null> => {
-  try {
-    console.log(`\n${'='.repeat(60)}`);
-    console.log(`📥 [getMetadataForRendering] Starting for microchip: ${microchip}`);
-    console.log(`${'='.repeat(60)}`);
+  const pedigree = await prisma.pedigree.findUnique({ where: { microchip } });
+  if (!pedigree) return null;
 
-    // Query Pedigree with Certificate and Approvers in one query
-    const pedigree = await prisma.pedigree.findUnique({
-      where: { microchip },
-    });
+  const certificate = await prisma.certificate.findUnique({
+    where: { microchip, isActive: true },
+    include: {
+      approvers: {
+        include: { user: true },
+        orderBy: { position: "asc" },
+      },
+    },
+  });
+  if (!certificate?.isActive) return null;
 
-    if (!pedigree) {
-      console.log(`❌ [ERROR] Pedigree not found: ${microchip}`);
-      return null;
-    }
+  // A certificate must use the registered photo, never a guessed alias.
+  const photo = resolvePublishedPhoto({
+    tokenId: pedigree.tokenId.toString(),
+    image: pedigree.image,
+    updatedAt: pedigree.updatedAt,
+  });
 
-    console.log(`✅ [Pedigree Found]`);
-    console.log(`   - Name: ${pedigree.name}`);
-    console.log(`   - Microchip: ${pedigree.microchip}`);
-    console.log(`   - TokenID: ${pedigree.tokenId}`);
-    console.log(`   - Birthday: ${pedigree.birthday}`);
-    console.log(`   - 🖼️  IMAGE FIELD: ${pedigree.image === null ? '❌ NULL' : `✅ ${pedigree.image}`}`);
-
-    // Query Certificate separately with approvers
-    const certificate = await prisma.certificate.findUnique({
-      where: { microchip, isActive: true },
-      include: {
-        approvers: {
-          include: { user: true },
-          orderBy: { position: "asc" },
+  return {
+    name: pedigree.name,
+    color: pedigree.color,
+    sex: pedigree.sex,
+    birthdate: new Date(pedigree.birthday).getTime(), // Convert DateTime to timestamp
+    height: pedigree.height ?? 0,
+    tokenId: pedigree.tokenId.toString(),
+    imageUrl: photo?.status === "ready" ? photo.imageUrl : null,
+    certify: {
+      microchip: pedigree.microchip,
+      certNo: pedigree.certNo,
+      rarity: pedigree.rarity,
+      dna: pedigree.dna,
+      issuedAt: certificate.updatedAt.getTime(),
+    },
+    relation: {
+      motherTokenId: pedigree.motherId ?? "N/A",
+      fatherTokenId: pedigree.fatherId ?? "N/A",
+    },
+    certificate: {
+      no: certificate.no,
+      year: certificate.updatedAt.getFullYear() + 543, // Convert to Buddhist year
+      isActive: certificate.isActive,
+      ownerName: certificate.ownerName,
+      bornAt: certificate.bornAt,
+      dadId: certificate.dadId,
+      momId: certificate.momId,
+      fGranDadId: certificate.fGranDadId,
+      fGrandMomId: certificate.fGrandMomId,
+      mGrandDadId: certificate.mGrandDadId,
+      mGrandMomId: certificate.mGrandMomId,
+      approvers: certificate.approvers.map((approver) => ({
+        wallet: approver.wallet,
+        signatureUrl: approver.signatureUrl,
+        job: approver.job,
+        position: approver.position,
+        user: {
+          name: approver.user?.name ?? null,
         },
-      },
-    });
-
-    if (!certificate || !certificate.isActive) {
-      console.log(`❌ [ERROR] Certificate not active: ${microchip}`);
-      return null;
-    }
-
-    console.log(`✅ [Certificate Found]`);
-    console.log(`   - Cert No: ${certificate.no}/${certificate.updatedAt.getFullYear() + 543}`);
-    console.log(`   - Owner: ${certificate.ownerName}`);
-    console.log(`   - Approvers: ${certificate.approvers.length}`);
-
-    // Transform to rendering format
-    const imageUrl = pedigree.image ? `${pedigree.image}.jpg` : null; // Add .jpg extension
-    console.log(`\n🔍 [Image URL Debug]`);
-    console.log(`   - pedigree.image: ${pedigree.image === null ? '❌ NULL' : `✅ "${pedigree.image}"`}`);
-    console.log(`   - imageUrl (with .jpg): ${imageUrl === null ? '❌ NULL' : `✅ "${imageUrl}"`}`);
-
-    const result: RenderingMetadata = {
-      name: pedigree.name,
-      color: pedigree.color,
-      sex: pedigree.sex,
-      birthdate: new Date(pedigree.birthday).getTime(), // Convert DateTime to timestamp
-      height: pedigree.height ?? 0,
-      tokenId: pedigree.tokenId.toString(),
-      imageUrl: imageUrl, // Get image URL from Pedigree data
-      certify: {
-        microchip: pedigree.microchip,
-        certNo: pedigree.certNo,
-        rarity: pedigree.rarity,
-        dna: pedigree.dna,
-        issuedAt: certificate.updatedAt.getTime(),
-      },
-      relation: {
-        motherTokenId: pedigree.motherId ?? "N/A",
-        fatherTokenId: pedigree.fatherId ?? "N/A",
-      },
-      certificate: {
-        no: certificate.no,
-        year: certificate.updatedAt.getFullYear() + 543, // Convert to Buddhist year
-        isActive: certificate.isActive,
-        ownerName: certificate.ownerName,
-        bornAt: certificate.bornAt,
-        dadId: certificate.dadId,
-        momId: certificate.momId,
-        fGranDadId: certificate.fGranDadId,
-        fGrandMomId: certificate.fGrandMomId,
-        mGrandDadId: certificate.mGrandDadId,
-        mGrandMomId: certificate.mGrandMomId,
-        approvers: certificate.approvers.map((approver) => ({
-          wallet: approver.wallet,
-          signatureUrl: approver.signatureUrl,
-          job: approver.job,
-          position: approver.position,
-          user: {
-            name: approver.user?.name ?? null,
-          },
-        })),
-      },
-    };
-
-    console.log(`\n✅ [Result Ready]`);
-    console.log(`   - imageUrl in result: ${result.imageUrl === null ? '❌ NULL' : `✅ "${result.imageUrl}"`}`);
-    console.log(`${'='.repeat(60)}\n`);
-
-    return result;
-  } catch (error) {
-    console.error("❌ [EXCEPTION] Error fetching rendering metadata:", error);
-    return null;
-  }
+      })),
+    },
+  };
 };
 
 /**

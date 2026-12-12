@@ -16,6 +16,7 @@
     "test:news-events-image": "node scripts/news-event-image-ratio-contract-check.mjs",
     "test:news-events-image-allowlist": "bun scripts/news-event-image-allowlist-contract-check.mjs",
     "test:buffalo-photo": "bun scripts/buffalo-photo-contract-smoke.mjs",
+    "test:certificate-photo": "bun scripts/certificate-photo-smoke.mjs",
     "test:photo-source-contract": "bun scripts/photo-source-contract-smoke.mjs",
     "test:photo-freshness": "bun scripts/photo-freshness-smoke.mjs",
     "test:photo-feedback": "bun scripts/photo-feedback-mounted.mjs",
