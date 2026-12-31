@@ -26,7 +26,7 @@ try {
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='buffalo_integrity' AND c.relkind='r' ORDER BY c.relname`;
   assert.deepEqual(tables.map((row) => row.relname),
-    ["event", "operation", "reservation", "step", "wallet_lease"]);
+    ["event", "operation", "reservation", "rpc_budget", "step", "wallet_lease"]);
   assert(tables.every((row) => row.relrowsecurity), "RLS on every ledger table");
   results.push("private tables and RLS");
   const functions = await db.$queryRaw`
