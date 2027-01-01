@@ -15,6 +15,7 @@ export interface NewsEventHomeItem {
   eventEndAt: string | null;
   location: string | null;
   excerpt: string;
+  body?: string | null;
   coverImageUrl: string | null;
   ctaLabel: string | null;
   ctaUrl: string | null;

@@ -25,6 +25,7 @@ interface SanityNewsEventAdminDocument {
   eventEndAt?: string | null;
   location?: string | null;
   excerpt?: string;
+  body?: string | null;
   coverImage?: Image | null;
   coverImageAssetRef?: string | null;
   rawCoverImageUrl?: string | null;
@@ -56,6 +57,7 @@ const adminNewsEventProjection = groq`{
   eventEndAt,
   location,
   excerpt,
+  body,
   coverImage,
   "coverImageAssetRef": coverImage.asset._ref,
   "rawCoverImageUrl": coverImage.asset->url,
@@ -103,6 +105,7 @@ function mapNewsEventAdminItem(
     eventEndAt: item.eventEndAt ?? null,
     location: item.location ?? null,
     excerpt: item.excerpt,
+    body: typeof item.body === "string" ? item.body.trim() || null : null,
     coverImageUrl: getNewsEventCoverImageUrl(item.coverImage, item.rawCoverImageUrl),
     coverImageAssetRef: item.coverImageAssetRef ?? null,
     ctaLabel: item.ctaLabel ?? null,
@@ -148,7 +151,9 @@ function toSanityNewsEventPatch(input: NewsEventAdminUpsertInput) {
       : {}),
     ctaLabel: parsed.ctaLabel ?? null,
     ctaUrl: parsed.ctaUrl ?? null,
-    body: parsed.body ?? null,
+    // Legacy editors sent null even when the field was never loaded.
+    // Only a string from an editor that fetched the body may replace or clear it.
+    ...(typeof input.body === "string" ? { body: parsed.body ?? null } : {}),
   };
 }
 

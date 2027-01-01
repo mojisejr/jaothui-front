@@ -17,6 +17,7 @@ export type MobileNewsEventCard = {
   displayDate: string;
   location: string | null;
   excerpt: string;
+  body?: string | null;
   coverImageUrl: string | null;
   ctaLabel: string;
   ctaUrl: string | null;
@@ -64,6 +65,7 @@ export function toMobileNewsEventCard(item: NewsEventHomeItem): MobileNewsEventC
     displayDate: getDisplayDate(item),
     location: item.location,
     excerpt: item.excerpt,
+    body: typeof item.body === "string" ? item.body.trim() || null : null,
     coverImageUrl: item.coverImageUrl,
     ctaLabel: item.ctaLabel || "อ่านต่อ",
     ctaUrl: item.ctaUrl,
