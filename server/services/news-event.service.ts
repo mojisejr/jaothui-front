@@ -22,6 +22,7 @@ interface SanityNewsEventDocument {
   eventEndAt?: string | null;
   location?: string | null;
   excerpt?: string;
+  body?: string | null;
   coverImage?: Image | null;
   rawCoverImageUrl?: string | null;
   ctaLabel?: string | null;
@@ -30,7 +31,7 @@ interface SanityNewsEventDocument {
 
 const HOME_NEWS_EVENT_LIMIT = 5;
 
-const homeNewsEventsQuery = groq`*[_type == "newsEvent" && status == "published"]
+const homeNewsEventsQuery = groq`*[_type == "newsEvent" && status == "published" && !(_id in path("drafts.**")) && !(_id in path("versions.**"))]
   | order(featured desc, coalesce(priority, 100) asc, publishedAt desc)[0...${HOME_NEWS_EVENT_LIMIT}] {
     _id,
     title,
@@ -44,6 +45,7 @@ const homeNewsEventsQuery = groq`*[_type == "newsEvent" && status == "published"
     eventEndAt,
     location,
     excerpt,
+    body,
     coverImage,
     "rawCoverImageUrl": coverImage.asset->url,
     ctaLabel,
@@ -86,6 +88,7 @@ export function mapNewsEventHomeItem(
     eventEndAt: item.eventEndAt ?? null,
     location: item.location ?? null,
     excerpt: item.excerpt,
+    body: typeof item.body === "string" ? item.body.trim() || null : null,
     coverImageUrl: getNewsEventCoverImageUrl(item.coverImage, item.rawCoverImageUrl),
     ctaLabel: item.ctaLabel ?? null,
     ctaUrl: item.ctaUrl ?? null,
